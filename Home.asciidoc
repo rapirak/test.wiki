@@ -19,3 +19,1366 @@ public class ClipOfferService {
 	}
 
 }
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.common;
+
+
+import javax.net.ssl.*;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.security.KeyManagementException;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+
+public class RestClient {
+    protected HttpURLConnection conn = null;
+
+    public HttpURLConnection getConnection(String urlStr) throws IOException {
+        SSLContext sslContext;
+        try {
+            sslContext = SSLContext.getInstance("SSL");
+            sslContext.init(null, new TrustManager[]{new X509TrustManager() {
+                public void checkClientTrusted(X509Certificate[] arg0,
+                                               String arg1) throws CertificateException {
+                }
+
+                public void checkServerTrusted(X509Certificate[] arg0,
+                                               String arg1) throws CertificateException {
+                }
+
+                public X509Certificate[] getAcceptedIssuers() {
+                    return null;
+                }
+            }}, new SecureRandom());
+
+            HttpsURLConnection.setDefaultSSLSocketFactory(sslContext
+                    .getSocketFactory());
+
+            HttpsURLConnection
+                    .setDefaultHostnameVerifier(new HostnameVerifier() {
+                        public boolean verify(String arg0, SSLSession arg1) {
+                            return false;
+                        }
+                    });
+        } catch (NoSuchAlgorithmException e) {
+            e.printStackTrace();
+        } catch (KeyManagementException e) {
+            e.printStackTrace();
+        }
+
+        if (conn == null) {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+        }
+
+        conn.setConnectTimeout(20000);
+        return conn;
+    }
+
+    public InputStream httpGet(String urlStr) throws IOException {
+        conn = getConnection(urlStr);
+        if (conn.getResponseCode() != 200) {
+            throw new IOException(conn.getResponseMessage());
+        }
+
+        return conn.getInputStream();
+    }
+
+    public InputStream httpPost(String urlStr, String[] paramName,
+                                String[] paramVal) throws Exception {
+        String ENCODING_UTF_8 = "UTF-8";
+        conn = getConnection(urlStr);
+
+        conn.setRequestMethod("POST");
+        conn.setDoOutput(true);
+        conn.setDoInput(true);
+        conn.setUseCaches(false);
+        conn.setAllowUserInteraction(false);
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+//		conn.setRequestProperty("Content-Type",
+//				"application/json");
+        // Create the form content
+        OutputStream out = conn.getOutputStream();
+        Writer writer = new OutputStreamWriter(out, ENCODING_UTF_8);
+        for (int i = 0; i < paramName.length; i++) {
+            writer.write(paramName[i]);
+            writer.write("=");
+            writer.write(URLEncoder.encode(paramVal[i], ENCODING_UTF_8));
+            writer.write("&");
+        }
+        writer.close();
+        out.close();
+
+        if (conn.getResponseCode() != 200) {
+            throw new IOException(conn.getResponseMessage());
+        }
+
+        InputStream ret = conn.getInputStream();
+        // conn.disconnect();
+
+        return ret;
+    }
+
+    public InputStream httpPut(String urlStr) throws IOException {
+        conn = getConnection(urlStr);
+        conn.setRequestMethod("PUT");
+        conn.setDoOutput(true);
+        conn.setDoInput(true);
+        conn.setUseCaches(false);
+        conn.setAllowUserInteraction(false);
+        conn.setRequestProperty("Content-Type",
+                "application/x-www-form-urlencoded");
+
+        if (conn.getResponseCode() != 200) {
+            throw new IOException(conn.getResponseMessage());
+        }
+
+        return conn.getInputStream();
+    }
+
+}
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.common;
+
+public class WCSClientConstant {
+
+    public static final String ExecuteServiceFacade_address = "http://cf1ts808.aycap.bayad.co.th:8020/WCSWeb/services/ExecuteServiceFacade";
+
+    public static final String PortName = "ExecuteServiceFacade";
+
+    public static final String ExecuteServiceFacadeWSDDServiceName  = "ExecuteServiceFacadeService";
+
+    public static final String ExecuteServiceFacadeOperationName = "getProcedureResultCursorXML";
+    
+	public static final String ENCODING = "UTF-8";
+
+    //ExecuteServiceFacadeService
+
+}
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.config;
+
+import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+@EntityScan(basePackages = {
+        "com.aycap.clipofferservice.*"})
+public class AppConfig {
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.controller;
+
+import com.aycap.clipofferservice.domain.CLRecord;
+import com.aycap.clipofferservice.manager.OfferManager;
+import com.aycap.commons.models.HealthStatus;
+import com.aycap.commons.models.response.ClipResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import static com.aycap.commons.constants.CommonKey.METHOD_ENTER;
+import static com.aycap.commons.constants.CommonKey.METHOD_EXIT;
+
+@RestController
+public class OfferController {
+
+    private final Logger log = LoggerFactory.getLogger(getClass().getName());
+
+    @Autowired
+    private OfferManager offerManager;
+
+    @RequestMapping(value = "/{process_job_id}", method = RequestMethod.POST)
+    public ClipResponse processInitRequest(@PathVariable("process_job_id") long jobId, @RequestBody CLRecord clRecord) {
+        String methodName = "processInitRequest";
+        log.info(METHOD_ENTER, methodName);
+        
+        ClipResponse clipResponse = new ClipResponse();
+        
+        try {
+            clipResponse.setSuccess(offerManager.manageInitRequest(clRecord));
+        } catch (Exception e) {
+        	log.error("Error offerManager : {}", e);
+            e.printStackTrace();
+        }
+
+        log.info(METHOD_EXIT, methodName);
+        return clipResponse;
+    }
+
+    @RequestMapping(value = "", method = RequestMethod.GET)
+    public HealthStatus health() {
+        return HealthStatus.create();
+    }
+
+}
+
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.dal;
+
+import com.aycap.clipofferservice.domain.CLAou;
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface CLAouRepository extends CrudRepository<CLAou, Long> {
+
+    CLAou findByClRecordID(long clRecordID);
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.dal;
+
+
+import com.aycap.clipofferservice.domain.CLCdi;
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface CLCDIRepository extends CrudRepository<CLCdi, Long> {
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.dal;
+
+import com.aycap.clipofferservice.domain.CLNcb;
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface CLNcbRepository extends CrudRepository<CLNcb, Long> {
+
+    CLNcb findByClRecordID(long clRecordID);
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.dal;
+
+import com.aycap.clipofferservice.domain.CLOffer;
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface CLOfferRepository extends CrudRepository<CLOffer, Long> {
+
+    CLOffer findByAccountNumberAndCardNumberAndClipSegmentAndChannel(
+            String accountNumber, String cardNumber, String clipSegment, String channel);
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.dal;
+
+import com.aycap.clipofferservice.domain.CLProcessJob;
+
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface CLProcessJobRepository extends CrudRepository<CLProcessJob, Long> {
+
+	CLProcessJob findByClRecordID(long recordId);
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.dal;
+
+
+import com.aycap.clipofferservice.domain.ParameterMaster;
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface ParameterMasterRepository extends CrudRepository<ParameterMaster, Long> {
+
+    ParameterMaster findByParameterAndEntityAndProductGroupAndTransactionType(String parameter, String entity, String productGroup, String transactionType);
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.dal;
+
+
+
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.stereotype.Repository;
+
+import com.aycap.clipofferservice.domain.ProductMaster;
+
+@Repository
+public interface ProductMasterRepository extends CrudRepository<ProductMaster, Long> {
+
+	ProductMaster findByLogo(String logo);
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.dialect;
+
+import org.hibernate.dialect.Oracle10gDialect;
+
+import java.sql.Types;
+
+public class CustomOracle10gDialect extends Oracle10gDialect {
+    public CustomOracle10gDialect() {
+        registerColumnType(Types.DOUBLE, "float");
+        registerColumnType(Types.DOUBLE, "number($p,$s)");
+    }
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.manager;
+
+import static com.aycap.commons.constants.CommonKey.METHOD_ENTER;
+import static com.aycap.commons.constants.CommonKey.METHOD_EXIT;
+import static com.aycap.commons.constants.CommonKey.SYSTEM_NAME;
+
+import java.math.BigDecimal;
+import java.util.Date;
+
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.aycap.clipofferservice.dal.CLAouRepository;
+import com.aycap.clipofferservice.dal.CLCDIRepository;
+import com.aycap.clipofferservice.dal.CLNcbRepository;
+import com.aycap.clipofferservice.dal.CLOfferRepository;
+import com.aycap.clipofferservice.dal.CLProcessJobRepository;
+import com.aycap.clipofferservice.dal.ParameterMasterRepository;
+import com.aycap.clipofferservice.dal.ProductMasterRepository;
+import com.aycap.clipofferservice.domain.CLAou;
+import com.aycap.clipofferservice.domain.CLCdi;
+import com.aycap.clipofferservice.domain.CLOffer;
+import com.aycap.clipofferservice.domain.CLProcessJob;
+import com.aycap.clipofferservice.domain.CLRecord;
+import com.aycap.clipofferservice.domain.ProductMaster;
+import com.aycap.clipofferservice.response.Result;
+import com.aycap.clipofferservice.sal.CDIAccountInquirySAL;
+import com.aycap.clipofferservice.sal.CDISuppressSAL;
+import com.aycap.clipofferservice.sal.ClipClSAL;
+import com.aycap.clipofferservice.sal.FocalServiceSAL;
+import com.aycap.commons.constants.ColumnName.PARAMETER;
+import com.aycap.commons.constants.CommonKey.AOU_REJECT_CODE;
+import com.aycap.commons.constants.CommonKey.CHANNEL;
+import com.aycap.commons.constants.CommonKey.FINAL_STATUS;
+import com.aycap.commons.constants.CommonKey.FLAG;
+import com.aycap.commons.constants.CommonKey.OFFER_STATUS;
+import com.aycap.commons.constants.CommonKey.REJECT_REASON_CODE;
+import com.aycap.commons.enums.JobStatus;
+import com.aycap.commons.models.request.CDIAccountInquiryDTO;
+import com.aycap.commons.models.request.ClipClRequest;
+import com.aycap.commons.models.request.FocalInquiry;
+import com.aycap.commons.models.response.AccountSuppress;
+import com.aycap.commons.models.response.CDIAccountInquiryResponse;
+import com.aycap.commons.models.response.CDISuppressResponse;
+import com.aycap.commons.models.response.ClipCLResponse;
+import com.aycap.commons.models.response.FocalResponse;
+import com.aycap.commons.utils.DateUtil;
+import com.aycap.commons.utils.StringUtil;
+import com.ge.ncb.NCBInput;
+import com.ge.ncb.NCBOutput;
+import com.ge.ncb.NCBServiceManagerPortBindingStub;
+import com.ge.ncb.NCBServiceManagerService_PortType;
+import com.ge.ncb.NCBServiceManagerService_Service;
+import com.ge.ncb.NCBServiceManagerService_ServiceLocator;
+
+@Service
+public class OfferManagerImpl implements OfferManager {
+
+    private final Logger log = LoggerFactory.getLogger(getClass().getName());
+
+    @Autowired
+    private ClipClSAL clipClSAL;
+    
+    @Autowired
+    private ParameterMasterRepository parameterMasterRepository;
+    
+    @Autowired
+    private CLCDIRepository clcdiRepository;
+    
+    @Autowired
+	private FocalServiceSAL focalServiceSAL;
+    
+    @Autowired
+	private CDIAccountInquirySAL cdiAccountInquirySAL;
+    
+    @Autowired
+	private CDISuppressSAL cdiSuppressSAL;
+    
+    @Autowired
+	private CLOfferRepository clOfferRepository;
+    
+    @Autowired
+	private CLAouRepository clAouRepository;
+    
+    @Autowired
+	private CLNcbRepository clNcbRepository;
+    
+    @Autowired
+	private CLProcessJobRepository clProcessJobRepository;
+    
+    @Autowired
+	private ProductMasterRepository productMasterRepository;
+    
+//    private static IAMUserAuthenticateSoapBindingStub iamUserAuthenStub;
+    private static NCBServiceManagerPortBindingStub test;
+    
+
+    @Override
+    public boolean manageInitRequest(CLRecord clRecord) throws Exception {
+        String methodName = "processInitRequest";
+        log.debug(METHOD_ENTER, methodName);
+        boolean isOfferApproved = false;
+        CLOffer clOffer = new CLOffer();
+        BigDecimal offerClip = BigDecimal.ZERO;
+        FocalResponse aouResponse = null;
+        ClipCLResponse clResponse = null;
+        /*
+         * update JOB_STATUS = 'P' to process job
+        */
+        updateProcessJob(clRecord);
+        
+        //////////////////////////////////////////////////////////////////////////////
+        
+        // Get Account details like mobile number and sms language from CDI API
+        CDIAccountInquiryResponse cdiAccountInquiry = getAccountDetailsFromCDI(clRecord.getAccountNumber());
+        // Get CDI suppress status
+        CDISuppressResponse cdiSuppressResponse = cdiSuppressSAL.getCDISuppressResponse(clRecord.getAccountNumber(), SYSTEM_NAME);
+        if (cdiSuppressResponse == null) {
+            throw new Exception("Invalid suppress response from CDI");
+        }
+        
+        boolean isSuppressed = FLAG.FLAG_Y.equals(cdiSuppressResponse.getAccount().getSuppressCLIPflag());
+        AccountSuppress account = cdiSuppressResponse.getAccount();
+        // Insert the CDI response in CREDITLMT_CDI
+        CLCdi clCdi = persistCDI(clRecord, account);
+        
+        //Check Suppress
+        if (isSuppressed) {
+            if (isCurrentDateFallingInSuppressDates(account)) {
+            	clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R02);
+                return false;
+            }
+        }else{
+        	
+        	// Check if this offer exists in CL_Offer with accountNumber, cardNumber, clipSegment, channel
+            // (4 common fields in record and offer). If there is any matching record, get the offer date from CL_Offer
+            CLOffer clOfferExisting = getIfOfferExistForRecord(clRecord);
+            // if Offer_Duration < number -> Eligible otherwise reject
+            if (clOfferExisting != null && !checkIfEnoughDaysPassed(clOffer, clRecord.getLogo())){
+            	clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R03);
+            	return false;
+            }
+        	
+        	//Call AOU Service
+            aouResponse = performBiFocalCheck(clRecord.getAccountNumber(), null);
+            
+            CLAou clAou = null;
+            if(aouResponse != null){
+            	 clAou = persistAouRecord(clRecord.getRecordID(), aouResponse);
+            	 
+            	 if(aouResponse.getAccountInfo().getAccount().getRejectReasonCode() != null){
+            		 clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+            		 clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+            		 
+            		 if(AOU_REJECT_CODE.CODE_1.equals(aouResponse.getAccountInfo().getAccount().getRejectReasonCode())){
+            			 clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R04);
+            		 }else if(AOU_REJECT_CODE.CODE_2.equals(aouResponse.getAccountInfo().getAccount().getRejectReasonCode())){
+            			 clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R05);
+            		 }else if(AOU_REJECT_CODE.CODE_3.equals(aouResponse.getAccountInfo().getAccount().getRejectReasonCode())){
+            			 clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R06);
+                	 } 
+            		 
+            	 }
+            	 
+            	 if(aouResponse.getAccountInfo().getBlacklist() != null){
+            		 if(aouResponse.getAccountInfo().getBlacklist().getBlacklistFlag()!=null){
+            			 if(FLAG.FLAG_Y.equals(aouResponse.getAccountInfo().getBlacklist().getBlacklistFlag())){
+            				 clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+            				 clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+            				 clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R07);
+            			 }
+            		 }
+            	 }
+            	 
+            	 if(CHANNEL.CRM.equals(clRecord.getChannel())){
+            		 String existingCl = aouResponse.getAccountInfo().getAccount().getCreditLimit();
+            		 double IncrClipTotalCl = clRecord.getIncrClipTotalCl() != null ? clRecord.getIncrClipTotalCl() : 0;
+            		 offerClip = new BigDecimal(existingCl).add(new BigDecimal(IncrClipTotalCl));
+            		 
+            	 }else{
+            		 String existingCl = aouResponse.getAccountInfo().getAccount().getCreditLimit();
+            		 double percentClip = clRecord.getPercentClip() != null ? clRecord.getPercentClip() : 0;
+            		 double sum = (percentClip*Double.valueOf(existingCl))/100;
+            		 offerClip = new BigDecimal(existingCl).add(new BigDecimal(sum));
+            	 }
+            }
+            
+            /*
+             * 2.	Cal Offer Amount -> Credit Calculation Service (GBI=Null)
+             * 
+             */
+//            clResponse = calculateClipAmount(clRecord, aouResponse, offerClip.toString());
+//            if(clResponse != null){
+//            	if(!"0".equals(clResponse.getResultCode())){
+//	            	clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+//	   				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//	   				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R08);
+//            	}
+//            }
+            
+            /*
+             * 3.	If credit limit record.NCB flag = ‘Y’ then
+             */
+            if(clRecord.getNcbFlag() != null){
+            	if(FLAG.FLAG_Y.equals(clRecord.getNcbFlag())){
+                	/*
+                     * 3.1	Call NCB Service -> NCB Out put
+                     * 
+                     * //TODO
+                     * 
+                     */
+                	
+                	
+                	/*
+                	 * 3.2	Insert table CREDITLMT_NCB
+                	 * 
+                     * 3.3	Check NCB Hit FlagNCB. hitFlag != ’1’ (1 = found)
+                     * OFFER_STATUS = N
+                     * FINAL_STATUS = Reject
+                     * FINAL_STATUS_DESCRIPTION If reject then R13
+                     * 
+                     * 
+                     * //TODO
+                     * 
+                     * 
+                     */
+            		
+//            		NCBOutput ncbOutput = new NCBOutput();
+//            		ncbOutput.setHitFlag("1");
+//            		
+//            		if(ncbOutput.getHitFlag() != null){
+//            			if(!"1".equals(ncbOutput.getHitFlag())){
+//                			clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+//        	   				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//        	   				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R13);
+//                		}
+//            		}
+                	
+                	/*
+                	 * 3.4	Validate NCB
+                	 * 
+                	 * 		3.4.1	Check NCB Score
+                	 * 
+                	 */
+//            				if(FLAG.FLAG_Y.equals(clRecord.getNcbFlag())){
+//            					
+//            					String bureauScore = ncbOutput.getReservedField7();
+//            					String[] bureauScoreArray = bureauScore.split(",");
+//            					
+//            					double ncbScorePosition = clRecord.getNcbScorePosition();
+//            					int ncbScorePositionInt = (int) ncbScorePosition-1; 
+//            					
+//            					String bureauScore2 = bureauScoreArray[ncbScorePositionInt-1];
+//            					int ncbScorePositionIntNew = Integer.parseInt(bureauScore2);
+//            					
+//            					double ncbPassScore = clRecord.getNcbPassScore();
+//            					int ncbPassScoreInt = (int) ncbPassScore; 
+//            					
+//            					if(ncbScorePositionIntNew < ncbPassScoreInt){
+//            						clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//                	   				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R09);
+//            					}
+//            					
+//            				}
+            				
+            		
+                	/* 
+                	 * 		3.4.2	Check NCBDSR_FLAG
+                	 * 
+                	 */
+//            				if(FLAG.FLAG_Y.equals(clRecord.getNcbDSRFlag())){
+//            					String ncbReservedField1 = ncbOutput.getReservedField1();
+//            					String entityDebt = aouResponse.getAccountInfo().getAccount().getEntityDebt();
+//            					double existingDebt = Double.valueOf(ncbReservedField1) + Double.valueOf(entityDebt);
+//            					
+//            					String entityIncome = aouResponse.getAccountInfo().getAccount().getEntityIncome();
+//            					double dsrpassValue = clRecord.getDsrPassValue();
+//            					double availDSR = ((Math.floor(((Double.valueOf(entityIncome) * dsrpassValue) /100)) - existingDebt) * 10);
+//            					
+//            					if(availDSR <= 0){
+//            						clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+//                	   				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//                	   				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R10);
+//            					}
+//            				}
+            				
+                	/* 
+                	 * 		3.4.3	Check Max Card CL Check Flag
+                	 * 
+                	 */
+//            				if(FLAG.FLAG_Y.equals(clRecord.getMaxCardCLFlag())){
+//            					String maxCL[] = ncbOutput.getReservedField10().split(",");
+//            					String maxCardCL = maxCL[0].replace("C", "");
+//            					
+//            					if(clOffer.getOfferedNewTotalCL() > Double.valueOf(maxCardCL)){
+//            						clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+//                	   				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//                	   				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R11);
+//            					}
+//            				}
+            				
+                	/* 		3.4.4	Check Max PL CL Check Flag
+                	 * 
+                	 */
+//            				if(FLAG.FLAG_Y.equals(clRecord.getMaxCardCLFlag())){
+//            					String maxCL[] = ncbOutput.getReservedField10().split(",");
+//            					String maxPLCL = maxCL[1].replace("L", "");
+//            					
+//            					if(clOffer.getOfferedNewTotalCL() > Double.valueOf(maxPLCL)){
+//            						clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+//                	   				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//                	   				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R12);
+//            					}
+//            				}
+            				
+                	/* 
+                	 * 3.5	Call AOU by input GBI = NCB. Reservered_Fields02 (Bureau GBI  )
+                	 * 
+                	 */
+//            	            aouResponse = performBiFocalCheck(clRecord.getAccountNumber(), ncbOutput.getReservedField2());
+//            				
+//            	            CLAou clAou2 = null;
+//            	            if(aouResponse != null){
+//            	            	 clAou2 = persistAouRecord(clRecord.getRecordID(), aouResponse);
+//            	            	 offerClip = BigDecimal.ZERO;
+//            	            	 
+//            	            	 if(CHANNEL.CRM.equals(clRecord.getChannel())){
+//            	            		 double IncrClipCL = clAou2.getCreditLimit() + clRecord.getIncrClipTotalCl();
+//            	            		 offerClip = new BigDecimal(IncrClipCL);
+//            	            	 }else{
+//            	            		 String existingCl = aouResponse.getAccountInfo().getAccount().getCreditLimit();
+//            	            		 double percentClip = clRecord.getPercentClip() != null ? clRecord.getPercentClip() : 0;
+//            	            		 double sum = (percentClip*Double.valueOf(existingCl))/100;
+//            	            		 offerClip = new BigDecimal(existingCl).add(new BigDecimal(sum));
+//            	            	 }
+            	            	 
+			            	    /* 
+			                	 * 3.6	Check aou reject reason
+			                	 * 
+			                	 * 
+			                	 */     	 
+            	            	 
+//            	            	 if(aouResponse.getAccountInfo().getAccount().getRejectReasonCode()!=null){
+//            	            		 clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+//            	            		 clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//                 	   					
+//            	            		 if("1".equals(aouResponse.getAccountInfo().getAccount().getRejectReasonCode())){
+//            	            			 clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R04);
+//             	   					 }else if("2".equals(aouResponse.getAccountInfo().getAccount().getRejectReasonCode())){
+//             	   						 clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R05);
+//             	   					 }else if("3".equals(aouResponse.getAccountInfo().getAccount().getRejectReasonCode())){
+//             	   						 clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R06);
+//             	   					 }
+//            	            	 }
+//            	            }
+            	            
+		                	/* 
+		                	 * 3.7	ReCal Offer Amount by call common Credit Calculation Service 
+		                	 */
+            	            
+//            	            clResponse = calculateClipAmount(clRecord, aouResponse, offerClip.toString());
+            	            
+		                	/* 
+		                	 * 3.8	If Credit Calculation Service.clip status is false  then (*false only not pass Min MKT amount)
+		                	 */
+//            	            if(clResponse != null){
+//            	            	if(!"0".equals(clResponse.getResultCode())){
+//            		            	clOffer.setOfferStatus(OFFER_STATUS.STATUS_N);
+//            		   				clOffer.setFinalStatus(FINAL_STATUS.REJECT);
+//            		   				clOffer.setFinalRejectReasonCode(REJECT_REASON_CODE.R08);
+//            	            	}else{
+//            	            		
+//            	            		/* 
+//            	                	 * 3.9	Update CREDITLMT_OFFER
+//            	                	 */
+//            	                	
+//            	    	        	clOffer.setOfferStatus(OFFER_STATUS.STATUS_Y);
+//            	    				clOffer.setFinalStatus(null);
+//            	    				clOffer.setOfferedNewCardCL(clResponse.getNewCardCL()!= null ? Double.valueOf(clResponse.getNewCardCL()) : 0); 
+//            	    				clOffer.setOfferedNewLoanCL(clResponse.getNewLoanCL()!= null ? Double.valueOf(clResponse.getNewLoanCL()) : 0);
+//            	    				clOffer.setOfferedNewTotalCL(clResponse.getNewTotalCL()!= null ? Double.valueOf(clResponse.getNewTotalCL()) : 0);
+//            	    	   			clOffer.setOfferedIncrCardCL(clResponse.getIncrCardCL()!= null ? Double.valueOf(clResponse.getIncrCardCL()) : 0);
+//            	    				clOffer.setOfferedIncrLoanCL(clResponse.getIncrLoanCL()!= null ? Double.valueOf(clResponse.getIncrLoanCL()) : 0);
+//            	    				clOffer.setOfferedIncTotalCL(clResponse.getIncrTotalCL()!= null ? Double.valueOf(clResponse.getIncrTotalCL()) : 0);
+//            	            	}
+//            	            }
+            	            
+       				/*
+       				 * *Remark require add new new status (TBC by PM)
+       				 * 
+       				 * 3.10	Call WCS send SMS Offer (Pending for check whether WCS send SMS success or failed) --> Send SMS
+       				 * 
+       				 * 		//TODO
+       				 */
+    				
+    				triggerWCSOffer(cdiAccountInquiry, clRecord, clOffer, aouResponse);
+    				
+       				 /* 
+       				 * 3.103.11	Update CREDITLMT_OFFER
+       				 */
+    				clOffer.setOfferSMSendDate(new Date());
+    				clOffer.setOfferSMSRequestStatus(""); // N or Y
+    				
+    				//persist CL_Offer
+//    				clOfferRepository.save(clOffer);
+       				
+                }
+            }
+            
+            ////////////////////////////////////////
+           
+            /*
+             * *Pending retry case handling
+            4.	IF Each step found exception, error , no response from service then return ‘FAIL’ 
+            Else return ‘SUCCESS
+             * 
+             */
+            
+
+        	
+        }
+       
+        log.debug(METHOD_EXIT, methodName);
+        return true;
+    }
+
+    private ClipCLResponse calculateClipAmount(CLRecord clRecord, FocalResponse aouResponse, String offerClip) {
+        ClipClRequest clipRequest = new ClipClRequest();
+        clipRequest.setAouExistingCreditLimit(aouResponse.getAccountInfo().getAccount().getCreditLimit());
+        clipRequest.setAouExistingCreditLimitCard(aouResponse.getAccountInfo().getAccount().getCreditLimitCard());
+        clipRequest.setAouExistingCreditLimitLoan(aouResponse.getAccountInfo().getAccount().getCreditLimitLoan());
+        clipRequest.setAouAvailableExposureAll(aouResponse.getAccountInfo().getAccount().getAvailableExposureAll());
+        clipRequest.setAouAvailableExposureCard(aouResponse.getAccountInfo().getAccount().getAvailableExposureCard());
+        clipRequest.setAouAvailableExposureLoan(aouResponse.getAccountInfo().getAccount().getAvailableExposureLoan());
+        clipRequest.setAouAvailableGroupExposure(aouResponse.getAccountInfo().getAccount().getAvailableGroupExposure());
+        clipRequest.setAouAvailableGroupExposureByPolicy(aouResponse.getAccountInfo().getAccount().getAvailableGroupExposureByPolicy() != null && !"".equals(aouResponse.getAccountInfo().getAccount().getAvailableGroupExposureByPolicy().trim()) ? aouResponse.getAccountInfo().getAccount().getAvailableGroupExposureByPolicy() : "0");
+        clipRequest.setMaxFinalCL(String.valueOf(clRecord.getMaxFinalCL()));
+        clipRequest.setOfferClipAmount(offerClip);
+        
+        try {
+        	ProductMaster productMaster = productMasterRepository.findByLogo(clRecord.getLogo());
+        	String percentMinMkt =  parameterMasterRepository.findByParameterAndEntityAndProductGroupAndTransactionType(PARAMETER.MIN_MKT_PERCENT, productMaster.getEntity(), productMaster.getProductGroup(), "CLIP").getValue();
+        	String percentMaxMkt =  parameterMasterRepository.findByParameterAndEntityAndProductGroupAndTransactionType(PARAMETER.MAX_MKT_PERCENT, productMaster.getEntity(), productMaster.getProductGroup(), "CLIP").getValue(); 
+        	String amountMinMkt =  parameterMasterRepository.findByParameterAndEntityAndProductGroupAndTransactionType(PARAMETER.MIN_MKT_AMOUNT, productMaster.getEntity(), productMaster.getProductGroup(), "CLIP").getValue();
+        	String amountMaxMkt =  parameterMasterRepository.findByParameterAndEntityAndProductGroupAndTransactionType(PARAMETER.MAX_MKT_AMOUNT, productMaster.getEntity(), productMaster.getProductGroup(), "CLIP").getValue();
+			clipRequest.setPercentMinMKT(percentMinMkt);
+			clipRequest.setPercentMaxMKT(percentMaxMkt);
+			clipRequest.setAmountMinMKT(amountMinMkt);
+			clipRequest.setAmountMaxMKT(amountMaxMkt);
+			
+		}catch(Exception e) {
+		    log.debug(METHOD_ENTER, "calculateClipAmount: invalid type MaxMKT(percent,amount) or MinMKT(percent,amount)");
+		    return null;
+		}
+        
+        return clipClSAL.calculateClipAmount(clipRequest);
+    }
+
+    private FocalResponse performBiFocalCheck(String accountNumber, String bureauGBI) {
+        FocalInquiry focalInquiry = new FocalInquiry();
+        focalInquiry.setAccountNumber(accountNumber);
+        focalInquiry.setBureauGBI(bureauGBI);
+        FocalResponse focalResponse = focalServiceSAL.getFocalResponse(focalInquiry);
+        
+        return focalResponse;
+    }
+
+    private CDIAccountInquiryResponse getAccountDetailsFromCDI(String accountNumber) {
+        CDIAccountInquiryDTO cdiAccountInquiryDTO = new CDIAccountInquiryDTO();
+        cdiAccountInquiryDTO.setAccountNumber(accountNumber);
+        cdiAccountInquiryDTO.setSystemName(SYSTEM_NAME);
+
+        // Get Account details like mobile number and sms language from CDI API
+        CDIAccountInquiryResponse cdiAccountInquiry = cdiAccountInquirySAL.getCDIAccountInquiry(cdiAccountInquiryDTO);
+        return cdiAccountInquiry;
+    }
+
+    private CLCdi persistCDI(CLRecord clRecord, AccountSuppress account) {
+        String methodName = "persistCDI";
+        log.debug(METHOD_ENTER, methodName);
+
+        if (account != null && clRecord != null) {
+            CLCdi clCdi = new CLCdi();
+            clCdi.setCdiSuppressFlag(account.getSuppressCLIPflag());
+            clCdi.setSysSuppressStart(account.getSystemSuppressStartDate());
+            clCdi.setSysSuppressEnd(account.getSystemSuppressEndDate());
+            clCdi.setCusSuppressStart(account.getUserSuppressStartDate());
+            clCdi.setCusSuppressEnd(account.getUserSuppressEndDate());
+            clCdi.setClRecordID(clRecord.getRecordID());
+            clCdi.setRequestDate(new Date());
+            log.info("Saving clCdi record with CLRecord ID: {}.", clRecord.getRecordID());
+            clcdiRepository.save(clCdi);
+            return clCdi;
+        }
+
+        log.debug(METHOD_EXIT, methodName);
+        return null;
+    }
+
+    private boolean isCurrentDateFallingInSuppressDates(AccountSuppress account) {
+        String methodName = "applyDateCheckOnOffer";
+        log.debug(METHOD_ENTER, methodName);
+
+        Date currentDate = new Date();
+
+        // See: https://stackoverflow.com/a/884599/3913366
+        if ((account.getSystemSuppressStartDate().compareTo(currentDate)
+                * currentDate.compareTo(account.getSystemSuppressEndDate()) > 0)
+                || (account.getUserSuppressStartDate().compareTo(currentDate)
+                * currentDate.compareTo(account.getUserSuppressEndDate()) > 0)) {
+            return true;
+        }
+
+        log.debug(METHOD_EXIT, methodName);
+        return false;
+    }
+
+    private CLOffer getIfOfferExistForRecord(CLRecord clRecord) {
+        String methodName = "doesOfferExist";
+        log.debug(METHOD_ENTER, methodName);
+
+        CLOffer clOffer = clOfferRepository.findByAccountNumberAndCardNumberAndClipSegmentAndChannel(
+                        clRecord.getAccountNumber(), clRecord.getCardNumber(),
+                        clRecord.getClipSegment(), clRecord.getChannel());
+
+        log.debug(METHOD_EXIT, methodName);
+        return clOffer;
+    }
+
+    private boolean checkIfEnoughDaysPassed(CLOffer clOffer, String logo) {
+
+        boolean hasEnoughDaysPassed = false;
+        Date currentDate = new Date();
+        int dayDifference = DateUtil.getDifferenceDays(currentDate, clOffer.getOfferDate());
+
+		hasEnoughDaysPassed = false;
+        try { //api
+        	ProductMaster productMaster = productMasterRepository.findByLogo(logo);
+    		String val =  parameterMasterRepository.findByParameterAndEntityAndProductGroupAndTransactionType(PARAMETER.KEY_OFFER_DURATION, productMaster.getEntity(), productMaster.getProductGroup(), "CLIP").getValue();
+            if ( Integer.parseInt(val) < dayDifference) {
+            	hasEnoughDaysPassed = true;
+            }
+    	}catch(Exception e) {
+    		log.error("Error checkIfEnoughDaysPassed: {}", e);
+    	}        
+        
+        return hasEnoughDaysPassed;
+    }
+
+    private CLAou persistAouRecord(long clRecordId, FocalResponse focalResponse) {
+        String methodName = "persistAouRecord";
+        log.debug(METHOD_ENTER, methodName);
+
+        CLAou clAou = new CLAou();
+        clAou.setAccountNumber(focalResponse.getAccountInfo().getAccount().getAccountNumber());
+        clAou.setAvailableExposureAll(focalResponse.getAccountInfo().getAccount().getAvailableExposureAll() != null ? Double.valueOf(focalResponse.getAccountInfo().getAccount().getAvailableExposureAll()) : 0);
+        clAou.setAvailableExposureCard(StringUtil.isNotNull(focalResponse.getAccountInfo().getAccount().getAvailableExposureCard()) ? Double.valueOf(focalResponse.getAccountInfo().getAccount().getAvailableExposureCard()) : 0); 
+        clAou.setAvailableExposureLoan(StringUtil.isNotNull(focalResponse.getAccountInfo().getAccount().getAvailableExposureLoan()) ? Double.valueOf(focalResponse.getAccountInfo().getAccount().getAvailableExposureLoan()) : 0);
+        clAou.setCreditLimit(StringUtil.isNotNull(focalResponse.getAccountInfo().getAccount().getCreditLimit()) ? Double.valueOf(focalResponse.getAccountInfo().getAccount().getCreditLimit()) : 0);
+        clAou.setCreditLimitCard(StringUtil.isNotNull(focalResponse.getAccountInfo().getAccount().getCreditLimitCard()) ? Double.valueOf(focalResponse.getAccountInfo().getAccount().getCreditLimitCard()) : 0);
+        clAou.setCreditLimitLoan(StringUtil.isNotNull(focalResponse.getAccountInfo().getAccount().getCreditLimitLoan()) ? Double.valueOf(focalResponse.getAccountInfo().getAccount().getCreditLimitLoan()) : 0); 
+        clAou.setAvailableGroupExposure(StringUtil.isNotNull(focalResponse.getAccountInfo().getAccount().getAvailableGroupExposure()) ? Double.valueOf(focalResponse.getAccountInfo().getAccount().getAvailableGroupExposure()) : 0);
+        clAou.setBlacklistFlag(StringUtil.isNotNull(focalResponse.getAccountInfo().getBlacklist().getBlacklistFlag()) ? focalResponse.getAccountInfo().getBlacklist().getBlacklistFlag() : "");
+        clAou.setClRecordID(clRecordId);
+
+        log.info("Saving clAou record with CLRecord ID: {}.", clRecordId);
+        log.debug(METHOD_EXIT, methodName);
+        return clAouRepository.save(clAou);
+    }
+
+    private void triggerWCSOffer(CDIAccountInquiryResponse cdiAccountInquiry, CLRecord clRecord, CLOffer clOffer, FocalResponse focalResponse) throws Exception {
+        String url_wcs = "http://cf1ts808.aycap.bayad.co.th:8020/WCSWeb/services/ExecuteServiceFacade";
+        try {
+            if (clRecord.getAccountNumber().length() == 16) {
+                WcsClient wcsClient = new WcsClient(url_wcs);
+
+                String V_ACCOUNTNUMBER = clRecord.getAccountNumber();
+                String V_CARDNUMBER = clRecord.getCardNumber();
+                String V_ENTITY = "AYCAP";
+                String V_PRODUCTTYPE = "CARD";
+                String V_LOGO = clRecord.getLogo();
+                String V_SMSLANGUAGE = cdiAccountInquiry.getAccountLevel().get(0).getSmsLanguage();
+                String V_CUSTOMERMOBILE = cdiAccountInquiry.getAccountLevel().get(0).getMobilePhone();
+                String V_CALLCENTERNUMBER = "026463000";
+                String V_EXISTINGCARDCL = String.valueOf(focalResponse.getAccountInfo().getAccount().getCreditLimitCard());
+                ///////////////
+                String V_EXISTINGLOANCL = String.valueOf(focalResponse.getAccountInfo().getAccount().getCreditLimitLoan());
+                String V_EXISTINGTOTALCL = "";
+                ///////////////
+                String V_NEWCARDCL = "";
+                ///////////////
+                String V_NEWLOANCL = "";
+                String V_NEWTOTALCL = "";
+                ///////////////
+                String V_INCREMENTALCARDCL = "10000"; //String.valueOf(clOffer.getFinalIncrCardCL())
+                String V_INCREMENTALLOANCL = "10000"; //String.valueOf(clOffer.getFinalIncTotalCL())
+                String V_INCREMENTALTOTALCL = "20000"; //String.valueOf(clOffer.getFinalIncTotalCL())
+                String V_PRODUCTNAME = cdiAccountInquiry.getAccountLevel().get(0).getSmsLanguage().equals("EN") ? "productNameEN" : "productNameTH";
+                String V_SMSPROFILE = cdiAccountInquiry.getAccountLevel().get(0).getSmsLanguage().equals("EN") ? "smsProfileEN" : "smsProfileTH";
+                String V_CARD4DIGITS = clRecord.getCardNumber().substring(clRecord.getAccountNumber().length() - 4);
+                String V_ACCT4DIGITS = clRecord.getAccountNumber().substring(clRecord.getAccountNumber().length() - 4);
+                String V_ONDEMANDMOBILE = "0999000000";
+                String V_OFFEREXPIREDAYS = "15";
+                String V_OFFEREXPIREDATE = "01/06/2019"; //String.valueOf(clOffer.getOfferExpireDate());
+                String V_SMSSENDDATE = "15"; // String.valueOf(clOffer.getOfferSMSendDate()); 
+                ////////////////////////////////////
+                
+                String command_send_offer = "CREDIT_LINE_OFFER(" + "'" + V_ACCOUNTNUMBER + "','"
+                        + V_CARDNUMBER + "','" + V_ENTITY + "','" + V_PRODUCTTYPE + "','" + V_LOGO
+                        + "','" + V_SMSLANGUAGE + "','" + V_CUSTOMERMOBILE + "','" + V_CALLCENTERNUMBER
+                        + "','" + V_EXISTINGCARDCL + "','" + V_EXISTINGLOANCL + "','"
+                        + V_EXISTINGTOTALCL + "','" + V_NEWCARDCL + "','" + V_NEWLOANCL + "','"
+                        + V_NEWTOTALCL + "','" + V_INCREMENTALCARDCL + "','" + V_INCREMENTALLOANCL
+                        + "','" + V_INCREMENTALTOTALCL + "','" + V_PRODUCTNAME + "','"
+                        + V_SMSPROFILE + "','" + V_CARD4DIGITS + "','" + V_ACCT4DIGITS
+                        + "','" + V_ONDEMANDMOBILE + "','" + V_OFFEREXPIREDAYS + "','" + V_OFFEREXPIREDATE
+                        + "','" + V_SMSSENDDATE + "',?)";
+
+                String command = command_send_offer;
+
+                Result result = (Result) wcsClient.getProcedureResultCursorXML(command);
+            } else {
+                log.debug(" account no is invalid ");
+            }
+        } catch (Exception e) {
+            log.error("Error: {}", e);
+        }
+    }
+
+    public static String paddingMobile(String mobile, String contryCode) {
+        String mobileNoPadding = mobile;
+        if (null != mobileNoPadding && !"".equals(mobileNoPadding)
+                && mobileNoPadding.length() == 10) {
+            String leadingMobileNo = mobileNoPadding.substring(0, 1);
+            String realMobileNo = mobileNoPadding.substring(1, mobileNoPadding.length());
+
+            if ("0".equals(leadingMobileNo)) {
+                mobileNoPadding = ("0".equals(leadingMobileNo))
+                        ? mobileNoPadding = (contryCode + realMobileNo)
+                        : mobileNoPadding;
+            } else {
+                return "invalid : (" + mobile + ") Mobile number should start with 0";
+            }
+        } else {
+            return "invalid : (" + mobile + ") Mobile length should be 10 digit";
+        }
+        return mobileNoPadding;
+    }
+
+	public void updateProcessJob(CLRecord clRecord) throws Exception {
+		CLProcessJob clProcessJob = clProcessJobRepository.findByClRecordID(clRecord.getRecordID());
+		
+		if(clProcessJob!=null){
+			if(JobStatus.N == clProcessJob.getJobStatus()){
+				clProcessJob.setJobStatus(JobStatus.P);
+				clProcessJobRepository.save(clProcessJob);
+			}
+		}
+		
+	}
+	
+	public static void main(String [] args) throws Exception {
+		System.out.println("TEST...");
+	    // Make a service
+		NCBServiceManagerService_ServiceLocator service = new NCBServiceManagerService_ServiceLocator();
+
+	    // Now use the service to get a stub which implements the SDI.
+		NCBServiceManagerService_PortType port = service.getNCBServiceManagerPort();
+		
+		NCBInput ncbInput = new NCBInput();
+		
+		NCBOutput ncbOutput = port.searchResult(ncbInput);
+
+	  }
+	
+}
+
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.manager;
+
+import com.aycap.clipofferservice.domain.CLRecord;
+
+public interface OfferManager {
+    boolean manageInitRequest(CLRecord clRecord) throws Exception;
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.manager;
+
+import java.io.StringReader;
+
+import javax.xml.bind.JAXBContext;
+import javax.xml.bind.JAXBException;
+import javax.xml.bind.Unmarshaller;
+
+import org.slf4j.Logger;
+//import org.apache.log4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.aycap.clipofferservice.common.RestClient;
+import com.aycap.clipofferservice.facade.ExecuteServiceFacadeProxy;
+import com.aycap.clipofferservice.response.Result;
+
+public class WcsClient extends RestClient {
+    private final Logger log = LoggerFactory.getLogger(getClass().getName());
+
+    private JAXBContext jaxbContext;
+    private String serverUrl;
+
+    public WcsClient(String serverUrl) {
+        this.serverUrl = serverUrl;
+    }
+
+    public void buildInstance(Object object) throws Exception {
+        try {
+            this.jaxbContext = JAXBContext.newInstance(object.getClass());
+        } catch (JAXBException e) {
+            throw e;
+        }
+    }
+
+    public Result getProcedureResultCursorXML(String command) throws Exception {
+        Result result = null;
+        try {
+
+            this.jaxbContext = JAXBContext.newInstance(Result.class);
+
+            ExecuteServiceFacadeProxy executeServiceFacadeProxy = new ExecuteServiceFacadeProxy();
+
+            // TODO: uncomment this 
+            executeServiceFacadeProxy.setEndpoint(serverUrl);
+            
+            // TODO: uncomment this 
+            String getProcedureResultCursorXML_result = executeServiceFacadeProxy.getProcedureResultCursorXML(command);
+            log.info("send command to getProcedureResultCursorXML serverUrl :" + serverUrl);
+            log.info("send command to getProcedureResultCursorXML :" + command);
+            //log.info("send command to getProcedureResultCursorXML_result string : \n" + getProcedureResultCursorXML_result);
+            Unmarshaller unmarshaller = jaxbContext.createUnmarshaller();
+
+            // TODO: uncomment this 
+            result = (Result) unmarshaller.unmarshal(new StringReader(getProcedureResultCursorXML_result.toString()));
+
+        } catch (Exception e) {
+            throw e;
+        }
+        return result;
+    }
+
+
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.sal;
+
+import com.aycap.commons.models.exceptions.NotRecoverableException;
+import com.aycap.commons.models.request.CDIAccountInquiryDTO;
+import com.aycap.commons.models.response.CDIAccountInquiryResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+@Component
+public class CDIAccountInquirySAL {
+    private final Logger log = LoggerFactory.getLogger(getClass().getName());
+
+    //TODO: Which table to put this URL into? AND: PARAMETER_MASTER
+    @Value("${cdi.account.inquiry.service.url}")
+    private String cdiAccountInquiryURL;
+
+    public CDIAccountInquiryResponse getCDIAccountInquiry(CDIAccountInquiryDTO cdiAccountInquiryDTO) {
+        RestTemplate restTemplate = new RestTemplate();
+        try {
+            ResponseEntity<CDIAccountInquiryResponse> response = restTemplate.exchange(
+                    cdiAccountInquiryURL, HttpMethod.GET, null, CDIAccountInquiryResponse.class,
+                    cdiAccountInquiryDTO.getAccountNumber(), cdiAccountInquiryDTO.getSystemName());
+            return response.getBody();
+        } catch (Exception ex) {
+            throw new NotRecoverableException(ex.getMessage());
+        }
+    }
+
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.sal;
+
+import com.aycap.commons.models.exceptions.NotRecoverableException;
+import com.aycap.commons.models.request.CDIAccountInquiryDTO;
+import com.aycap.commons.models.response.CDIAccountInquiryResponse;
+import com.aycap.commons.models.response.CDISuppressResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+@Component
+public class CDISuppressSAL {
+
+    //Which table to put this URL into? AND: PARAMETER_MASTER
+    @Value("${cdi.suppress.service.url}")
+    private String cdiAccountInquiryURL;
+
+    public CDISuppressResponse getCDISuppressResponse(String accountNumber, String systemName) {
+
+        RestTemplate restTemplate = new RestTemplate();
+
+        try {
+            ResponseEntity<CDISuppressResponse> response = restTemplate.exchange(
+                    cdiAccountInquiryURL, HttpMethod.GET, null, CDISuppressResponse.class,
+                    accountNumber, systemName);
+            return response.getBody();
+        } catch (Exception ex) {
+            throw new NotRecoverableException(ex.getMessage());
+        }
+
+    }
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.sal;
+
+import com.aycap.commons.models.exceptions.NotRecoverableException;
+import com.aycap.commons.models.request.CDIAccountInquiryDTO;
+import com.aycap.commons.models.response.CDIAccountInquiryResponse;
+import com.aycap.commons.models.response.CDISuppressResponse;
+import com.aycap.commons.models.response.CDISuppressShareResponse;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+@Component
+public class CDISuppressShareSAL {
+
+    //Which table to put this URL into? AND: PARAMETER_MASTER
+    @Value("${cdi.suppress.service.url}")
+    private String cdiSuppressShareInquiryURL;
+
+    public CDISuppressShareResponse getCDISuppressResponse(CDIAccountInquiryDTO cdiAccountInquiryDTO) {
+
+        RestTemplate restTemplate = new RestTemplate();
+
+        try {
+            ResponseEntity<CDISuppressShareResponse> response = restTemplate.exchange(
+                    cdiSuppressShareInquiryURL, HttpMethod.GET, null, CDISuppressShareResponse.class,
+                    cdiAccountInquiryDTO.getAccountNumber(), cdiAccountInquiryDTO.getSystemName());
+            return response.getBody();
+        } catch (Exception ex) {
+            throw new NotRecoverableException(ex.getMessage());
+        }
+
+    }
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+package com.aycap.clipofferservice.sal;
+
+import org.codehaus.jettison.json.JSONObject;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+import com.aycap.commons.models.exceptions.NotRecoverableException;
+import com.aycap.commons.models.request.ClipClRequest;
+import com.aycap.commons.models.response.ClipCLResponse;
+import com.aycap.commons.utils.CommonUtil;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+@Component
+public class ClipClSAL {
+
+    @Value("${clip.cl.service.url}")
+    private String clServiceUrl;
+    
+    public ClipCLResponse calculateClipAmount(ClipClRequest request) {
+//        RestTemplate restTemplate = new RestTemplate();
+//
+//        try {
+//            ResponseEntity<ClipCLResponse> response = restTemplate.exchange(clServiceUrl, HttpMethod.POST,
+//                    null, ClipCLResponse.class);
+//            return response.getBody();
+//        }
+//        catch (Exception ex) {
+//            throw new NotRecoverableException(ex.getMessage());
+//        }
+    	
+    	ClipCLResponse modelClipCl = null;
+        RestTemplate restTemplate = new RestTemplate();
+
+        try {
+        	HttpHeaders headers = new HttpHeaders();
+	        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+	        headers.add("Content-Type", MediaType.APPLICATION_JSON.toString());
+	        
+//	        ObjectMapper mapper = new ObjectMapper();
+	        //Convert object to JSON string
+//	        mapper.configure(DeserializationFeature.UNWRAP_ROOT_VALUE, true);
+//	        String jsonInString = mapper.writeValueAsString(request);
+//	        System.out.println(jsonInString);
+	        
+	        JSONObject objData = new JSONObject();
+	        objData.put("aouExistingCreditLimit", request.getAouExistingCreditLimit());
+	        objData.put("aouExistingCreditLimitCard", request.getAouExistingCreditLimitCard());
+	        objData.put("aouExistingCreditLimitLoan", request.getAouExistingCreditLimitLoan());
+	        objData.put("aouAvailableExposureAll", request.getAouAvailableExposureAll());
+	        objData.put("aouAvailableExposureCard", request.getAouExistingCreditLimitCard());
+	        objData.put("aouAvailableExposureLoan", request.getAouExistingCreditLimitLoan());
+	        objData.put("aouAvailableGroupExposure", request.getAouAvailableGroupExposure());
+	        objData.put("aouAvailableGroupExposureByPolicy", request.getAouAvailableGroupExposureByPolicy());
+	        objData.put("maxFinalCL", request.getMaxFinalCL());
+	        objData.put("percentMaxMKT", request.getPercentMaxMKT());
+	        objData.put("percentMinMKT", request.getPercentMinMKT());
+	        objData.put("amountMaxMKT", request.getAmountMaxMKT());
+	        objData.put("amountMinMKT", request.getAmountMinMKT());
+	        objData.put("offerClipAmount", request.getOfferClipAmount());
+	        
+	        JSONObject objAllData = new JSONObject();
+	        objAllData.put("ClipClRequest", objData);
+	        
+	        HttpEntity<String> entity = new HttpEntity<String>(objAllData.toString(), headers);
+	        ResponseEntity<String> response = restTemplate.exchange(clServiceUrl, HttpMethod.POST, entity, String.class);
+
+	        String json = CommonUtil.encodingData(response.getBody());
+	        ObjectMapper objectMapper = new ObjectMapper();
+	        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+	        modelClipCl = objectMapper.readValue(json, ClipCLResponse.class);
+        	
+        	return modelClipCl;
+        	
+        } catch (Exception ex) {
+            throw new NotRecoverableException(ex.getMessage());
+        }
+    	
+    	
+    }
+}
+
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+package com.aycap.clipofferservice.sal;
+
+import com.aycap.commons.models.exceptions.NotRecoverableException;
+import com.aycap.commons.models.request.FocalInquiry;
+import com.aycap.commons.models.response.FocalResponse;
+import com.aycap.commons.utils.CommonUtil;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+@Component
+public class FocalServiceSAL {
+
+    private final Logger log = LoggerFactory.getLogger(getClass().getName());
+
+    //Which table to put this URL into? AND: PARAMETER_MASTER
+    @Value("${focal.service.url}")
+    private String focalServiceURL;
+
+    public FocalResponse getFocalResponse(FocalInquiry focalInquiry) {
+
+    	FocalResponse modelAou = null;
+        RestTemplate restTemplate = new RestTemplate();
+
+        try {
+        	HttpHeaders headers = new HttpHeaders();
+	        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+	        headers.add("Content-Type", MediaType.APPLICATION_JSON.toString());
+	        headers.add("username", "clmadmin");
+	        headers.add("password", "d23a2fbacb2f07548dee9e8f09dc91e2");
+	        
+	        HttpEntity<String> entity = new HttpEntity<String>(null, headers);
+	        ResponseEntity<String> response = restTemplate.exchange(focalServiceURL, HttpMethod.GET, entity, String.class, focalInquiry.getAccountNumber(), focalInquiry.getBureauGBI());
+
+	        String json = CommonUtil.encodingData(response.getBody());
+	        ObjectMapper objectMapper = new ObjectMapper();
+	        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+	        modelAou = objectMapper.readValue(json, FocalResponse.class);
+        	
+        	return modelAou;
+        	
+        } catch (Exception ex) {
+            throw new NotRecoverableException(ex.getMessage());
+        }
+
+    }
+    
+}
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+
+
+
+
+
+
