@@ -1365,8 +1365,109 @@ public class FocalServiceSAL {
 }
 
 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+{  
+   "code":"0",
+   "desc":"Success",
+   "accountInfo":{  
+      "account":{  
+         "accountNumber":"4349400000000988",
+         "creditLimit":"5000000.00",
+         "creditLimitCard":"",
+         "creditLimitLoan":"",
+         "availableExposureAll":"-4797965.00",
+         "availableExposureCard":"",
+         "availableExposureLoan":"",
+         "availableGroupExposure":"-4393895.00",
+         "availableGroupExposureByPolicy":"",
+         "entityIncome":"40407.00",
+         "entityIncomeType":"HSB",
+         "customerIncome":"40407.00",
+         "customerIncomeType":"HSB",
+         "entityGBI":"G",
+         "groupGBI":"G",
+         "entityOldestOpenDateCard":"12/10/2007",
+         "entityOldestOpenDateLoan":"12/05/2019",
+         "groupOldestOpenDateExWO":"12/10/2007",
+         "entityCreditLimitOfActiveAccountAYCAPCard":"0.00",
+         "entityCreditLimitOfActiveAccountGCSCard":"0.00",
+         "entityCreditLimitOfActiveAccountKCCCard":"0.00",
+         "entityCreditLimitOfActiveAccountTCSCard":"0.00",
+         "entityCreditLimitOfActiveAccountAYCAPLoan":"0.00",
+         "entityCreditLimitOfActiveAccountGCSLoan":"0.00",
+         "entityCreditLimitOfActiveAccountKCCLoan":"",
+         "entityCreditLimitOfActiveAccountTCSLoan":"0.00",
+         "entityDebt":"41.95",
+         "customerKey":"3183876.00",
+         "accountIncomeType":"HSB",
+         "rejectReasonCode":""
+      },
+      "blacklist":{  
+         "blacklistFlag":"Y",
+         "blacklistGroup":"9X",
+         "score":""
+      },
+      "bankrupt":{  
+         "bankruptFlag":""
+      }
+   }
+}
 
 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+spring:
+    application:
+        name: offer_service
+        
+    datasource:
+        url: jdbc:oracle:thin:@dbcondev3.aycap.bayad.co.th:1544:dev12c01
+        username: clm_app_uat
+        password: clm_app_uat#12345
+        driver-class-name: oracle.jdbc.OracleDriver
+    jpa:
+        database-platform: com.aycap.clipofferservice.dialect.CustomOracle10gDialect
+        hibernate:
+            ddl-auto: validate
+            naming:
+                implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyComponentPathImpl
+                
+    jackson:
+        serialization:
+            wrap-root-value: false
+        deserialization:
+            unwrap-root-value: false                
+                
+server:
+    port: 8785
+    #port: ${PORT:${SERVER_PORT:0}}
+
+eureka:
+    client:
+        enabled: false
+
+cdi:
+    account:
+        inquiry:
+            service:
+                url: http://cf1ts808.aycap.bayad.co.th:13080/cdi2/services/account/{accountNumber}?systemName=MERLIN
+    suppress:
+        service:
+            url: http://cf1ts808.aycap.bayad.co.th:13080/cdi2/services/customer/{accountNumber}/suppress-clip?systemName=MERLIN
+clip:
+    cl:
+        service:
+            url: http://10.101.75.57:8795/cl/compute
+focal:
+    service:
+        url: http://cf1ts805.aycap.bayad.co.th:6120/bifocal/rest/account/auth/inquiry?accountNumber={accountNumber}&bureauGBI={bureauGBI}
+
+logging:
+    level:
+        org:
+            hibernate:
+                SQL: debug
+    pattern:
+        console: '%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{36} - %msg%n'
+
+
 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
